@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Flamma · Panel interno</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#1C2733;--paper:#F6F1E8;--paper2:#EDE5D6;--green:#33433A;--gold:#C7AE83;--gold2:#7A6236;--red:#9B3B2E;--line:#d9cfbd}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--paper);color:var(--navy);font-size:15px}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:600;margin:0}
+header{background:var(--navy);color:var(--paper);padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:22px}
+#status{font-size:12px;opacity:.8;margin-left:auto}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 20px;background:var(--paper2);border-bottom:1px solid var(--line);position:sticky;top:56px;z-index:4}
+nav button{border:0;background:transparent;padding:8px 12px;border-radius:6px;font:500 14px Inter;color:var(--navy);cursor:pointer}
+nav button.on{background:var(--navy);color:var(--paper)}
+main{max-width:1100px;margin:0 auto;padding:20px}
+section{display:none}section.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0 22px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .l{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--gold2)}
+.kpi .v{font:600 26px "Playfair Display",serif;margin-top:4px}
+.kpi .s{font-size:12px;color:#6b6b6b;margin-top:4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;overflow-x:auto}
+.card h3{font-size:18px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th,td{padding:7px 8px;border-bottom:1px solid #eee6d8;text-align:left;vertical-align:middle}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gold2);font-weight:600}
+td.n,th.n{text-align:right}
+input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:#fffdf9;width:100%}
+input[type=number]{width:80px;text-align:right}
+.step{display:inline-flex;align-items:center;gap:4px}
+.step button,.btn{border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:6px;padding:4px 10px;cursor:pointer;font:500 14px Inter}
+.btn.dark{background:var(--navy);color:var(--paper)}
+.btn.del{border-color:#c9b9a3;color:#8a7a66;padding:2px 8px}
+.note{font-size:13px;color:#5d5d5d;line-height:1.5}
+.warn{background:#fbeee0;border:1px solid #e8c9a0;border-radius:8px;padding:10px 12px;font-size:13px;margin:10px 0}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:var(--paper2)}
+.best{background:#eef2ec}
+#login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px;text-align:center}
+#login input{margin:16px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1;min-width:120px}
+@media(max-width:600px){main{padding:12px}.kpi .v{font-size:22px}header h1{font-size:18px}nav{top:50px}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h2>Flamma · Panel</h2>
+  <p class="note">Solo para los socios.</p>
+  <input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password">
+  <button class="btn dark" onclick="login()">Entrar</button>
+  <p id="loginErr" class="note neg"></p>
+</div>
+
+<div id="app" style="display:none">
+<header><h1>Flamma · Panel</h1><span id="status"></span></header>
+<nav id="tabs"></nav>
+<main>
+  <section id="t-resumen"></section>
+  <section id="t-stock"></section>
+  <section id="t-pedidos"></section>
+  <section id="t-caja"></section>
+  <section id="t-escenarios"></section>
+  <section id="t-inversiones"></section>
+</main>
+</div>
+
+<script>
+const AROMAS=["Jazmín","Lavanda","Orquídea","Palo santo","Bergamota","Rosa mosqueta","Naranja y canela","Sin aroma"];
+const TABS=[["resumen","Resumen"],["stock","Stock"],["pedidos","Pedidos"],["caja","Caja"],["escenarios","Escenarios"],["inversiones","Inversiones"]];
+
+function seed(){
+  const velas={};AROMAS.forEach(a=>velas[a]={normal:0,magnum:0,jeroboam:0});
+  return {rev:0,recipientes:{lijados:0,cortados:0,magnum:0,jeroboam:0,botellas:0},velas,ubicaciones:{},
+    caja:{saldo:0,movs:[]},pedidos:[],
+    costes:{toni:0,guillermo:0,cajaEnvase:0,materiales:0,consumiblesCorte:0,precioWeb:0,precioBodega:0,precioMagnum:0,costeMagnum:0,costeJeroboam:0,precioJeroboam:0},
+    inversiones:[]};
+}
+
+let D=null, KEY=localStorage.getItem("flammaPanelKey")||"", tab="resumen", saveTimer=null, saving=false, dirty=false;
+const eur=n=>(isFinite(n)?n:0).toLocaleString("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:2});
+const eur0=n=>(isFinite(n)?n:0).toLocaleString("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+const num=v=>{const x=parseFloat(String(v).replace(",","."));return isFinite(x)?x:0};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const get=(p)=>p.split(".").reduce((o,k)=>o?.[k],D);
+function set(p,v){const ks=p.split(".");let o=D;ks.slice(0,-1).forEach(k=>o=o[k]);o[ks.at(-1)]=v;}
+
+async function api(method,body){
+  const r=await fetch("/.netlify/functions/panel",{method,headers:{"x-panel-key":KEY,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||("Error "+r.status));e.status=r.status;throw e;}
+  return j;
+}
+async function login(){
+  KEY=document.getElementById("pw").value.trim()||KEY;
+  document.getElementById("loginErr").textContent="";
+  try{
+    const j=await api("GET");
+    localStorage.setItem("flammaPanelKey",KEY);
+    D=j.data||seed();
+    // completar campos que falten si el modelo crece
+    const s=seed();for(const k in s) if(D[k]===undefined) D[k]=s[k];
+    AROMAS.forEach(a=>{if(!D.velas[a]) D.velas[a]={normal:0,magnum:0,jeroboam:0}});
+    for(const k in s.costes) if(D.costes[k]===undefined) D.costes[k]=s.costes[k];
+    document.getElementById("login").style.display="none";
+    document.getElementById("app").style.display="block";
+    if(!j.data){dirty=true;save();}
+    render();
+  }catch(e){document.getElementById("loginErr").textContent=e.message;}
+}
+function status(t){document.getElementById("status").textContent=t;}
+function changed(){dirty=true;status("Cambios sin guardar…");clearTimeout(saveTimer);saveTimer=setTimeout(save,1200);}
+async function save(){
+  if(saving||!dirty) return; saving=true; dirty=false; status("Guardando…");
+  try{const j=await api("PUT",{rev:D.rev,data:D});D.rev=j.rev;D.updated=j.updated;status("Guardado "+new Date(j.updated).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}));}
+  catch(e){status(e.message);if(e.status===409){if(confirm(e.message+"\n\n¿Recargar ahora? (perderás tu último cambio)"))location.reload();} else dirty=true;}
+  saving=false; if(dirty) changed();
+}
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
+
+// enlace genérico: inputs con data-p="ruta" y data-t="n"(número)
+document.addEventListener("input",e=>{
+  const el=e.target;const p=el.dataset.p;if(!p) return;
+  set(p, el.dataset.t==="n"?num(el.value):el.value);
+  changed(); if(el.dataset.live!==undefined) renderCalc();
+});
+document.addEventListener("change",e=>{if(e.target.dataset.p&&e.target.tagName==="SELECT"){render();}});
+function bump(p,d){set(p,Math.max(0,num(get(p))+d));changed();render();}
+const inN=(p,w)=>`<input type="number" step="any" data-t="n" data-p="${p}" data-live value="${get(p)}" ${w?`style="width:${w}px"`:""}>`;
+const stepper=p=>`<span class="step"><button onclick="bump('${p}',-1)">−</button><input type="number" data-t="n" data-p="${p}" data-live value="${get(p)}" style="width:64px"><button onclick="bump('${p}',1)">+</button></span>`;
+
+/* ---------- cálculos ---------- */
+function calc(){
+  const c=D.costes, r=D.recipientes;
+  let vN=0,vM=0,vJ=0; AROMAS.forEach(a=>{vN+=num(D.velas[a].normal);vM+=num(D.velas[a].magnum);vJ+=num(D.velas[a].jeroboam)});
+  const ubic=Object.values(D.ubicaciones).reduce((s,x)=>s+num(x),0);
+  const totalVelas=vN+vM+vJ;
+  const pendiente=D.pedidos.filter(p=>p.estado!=="Cobrado"&&p.estado!=="Cancelado").reduce((s,p)=>s+num(p.importe),0);
+  const stockWeb=vN*c.precioWeb+vM*c.precioMagnum+vJ*c.precioJeroboam;
+  const stockBod=vN*c.precioBodega+vM*c.precioMagnum*0.6+vJ*c.precioJeroboam*0.6;
+  const llenadoPropio=c.materiales+c.cajaEnvase, llenadoGuillermo=c.guillermo+c.cajaEnvase;
+  const esc={
+    A:{n:"Como ahora",d:"Corte externo + vertido externo",coste:c.toni+c.guillermo+c.cajaEnvase},
+    B:{n:"Corte externo, vertemos nosotros",d:"Corte externo + materiales propios",coste:c.toni+c.materiales+c.cajaEnvase},
+    C:{n:"Todo nosotros",d:"Cortamos, pulimos y vertemos",coste:c.consumiblesCorte+c.materiales+c.cajaEnvase}
+  };
+  const inv=D.inversiones, invAprob=inv.filter(i=>i.estado!=="Descartada"&&i.estado!=="Idea").reduce((s,i)=>s+num(i.coste),0);
+  const invTodas=inv.filter(i=>i.estado!=="Descartada").reduce((s,i)=>s+num(i.coste),0);
+  return {vN,vM,vJ,totalVelas,ubic,pendiente,stockWeb,stockBod,llenadoPropio,llenadoGuillermo,esc,invAprob,invTodas};
+}
+
+/* ---------- render ---------- */
+function render(){
+  document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="tab='${k}';render()">${l}</button>`).join("");
+  TABS.forEach(([k])=>document.getElementById("t-"+k).classList.toggle("on",k===tab));
+  ({resumen:rResumen,stock:rStock,pedidos:rPedidos,caja:rCaja,escenarios:rEsc,inversiones:rInv})[tab]();
+}
+function renderCalc(){ if(tab==="resumen"||tab==="escenarios"||tab==="inversiones"){clearTimeout(window._rc);window._rc=setTimeout(()=>{const a=document.activeElement,p=a?.dataset?.p,pos=a?.selectionStart;render();if(p){const el=document.querySelector(`[data-p="${p}"]`);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}},500);} }
+
+function rResumen(){
+  const k=calc(), c=D.costes, r=D.recipientes;
+  const valorLijados=r.lijados*(c.precioBodega-k.llenadoPropio);
+  const potencial=num(D.caja.saldo)+k.pendiente+k.stockBod;
+  document.getElementById("t-resumen").innerHTML=`
+  <div class="grid">
+    <div class="kpi"><div class="l">Dinero en cuenta</div><div class="v">${eur0(D.caja.saldo)}</div><div class="s">Se actualiza en la pestaña Caja</div></div>
+    <div class="kpi"><div class="l">Pendiente de cobro</div><div class="v">${eur0(k.pendiente)}</div><div class="s">${D.pedidos.filter(p=>p.estado!=="Cobrado"&&p.estado!=="Cancelado").length} pedidos abiertos</div></div>
+    <div class="kpi"><div class="l">Velas terminadas</div><div class="v">${k.totalVelas}</div><div class="s">${k.vN} normales · ${k.vM} magnum · ${k.vJ} jeroboam</div></div>
+    <div class="kpi"><div class="l">Vasos listos para llenar</div><div class="v">${r.lijados}</div><div class="s">+ ${r.cortados} cortados sin lijar</div></div>
+  </div>
+  ${k.totalVelas!==k.ubic?`<div class="warn">Las velas por aroma (${k.totalVelas}) no cuadran con las velas por persona (${k.ubic}). Revisa la pestaña Stock.</div>`:""}
+  <div class="grid">
+    <div class="kpi"><div class="l">Stock a precio web</div><div class="v">${eur0(k.stockWeb)}</div><div class="s">Si todo se vendiera al público</div></div>
+    <div class="kpi"><div class="l">Stock a precio bodega</div><div class="v">${eur0(k.stockBod)}</div><div class="s">Escenario prudente</div></div>
+    <div class="kpi"><div class="l">Margen de llenar los ${r.lijados} vasos</div><div class="v">${eur0(valorLijados)}</div><div class="s">A precio bodega, vertiendo vosotros (${eur(k.llenadoPropio)}/vaso)</div></div>
+    <div class="kpi"><div class="l">Caja potencial</div><div class="v">${eur0(potencial)}</div><div class="s">Cuenta + cobros + stock a precio bodega</div></div>
+  </div>
+  <div class="card"><h3>Pedidos abiertos</h3>${tablaPedidos(true)}</div>
+  <div class="card"><h3>Copia de seguridad</h3>
+  <button class="btn" onclick="exportar()">Descargar datos (.json)</button>
+  <label class="btn" style="margin-left:8px">Importar datos<input type="file" accept=".json" style="display:none" onchange="importar(this.files[0])"></label></div>
+  <p class="note">Última actualización: ${D.updated?new Date(D.updated).toLocaleString("es-ES"):"—"}. Los cambios se guardan solos.</p>`;
+}
+
+function rStock(){
+  const r="recipientes";
+  document.getElementById("t-stock").innerHTML=`
+  <div class="card"><h3>Recipientes vacíos</h3>
+  <table><tr><th>Tipo</th><th class="n">Unidades</th></tr>
+  <tr><td>Vasos lijados (listos para verter)</td><td class="n">${stepper(r+".lijados")}</td></tr>
+  <tr><td>Vasos cortados sin lijar</td><td class="n">${stepper(r+".cortados")}</td></tr>
+  <tr><td>Magnum vacías (cortadas)</td><td class="n">${stepper(r+".magnum")}</td></tr>
+  <tr><td>Jeroboam vacías (cortadas)</td><td class="n">${stepper(r+".jeroboam")}</td></tr>
+  <tr><td>Botellas enteras sin cortar</td><td class="n">${stepper(r+".botellas")}</td></tr>
+  </table>
+  <p class="note">Cuando lijéis: resta de "cortados" y suma a "lijados". Cuando verted: resta de "lijados" y suma la vela al aroma de abajo.</p></div>
+
+  <div class="card"><h3>Velas terminadas por aroma</h3>
+  <table><tr><th>Aroma</th><th class="n">Normal</th><th class="n">Magnum</th><th class="n">Jeroboam</th></tr>
+  ${AROMAS.map(a=>`<tr><td>${a}</td><td class="n">${stepper(`velas.${a}.normal`)}</td><td class="n">${stepper(`velas.${a}.magnum`)}</td><td class="n">${stepper(`velas.${a}.jeroboam`)}</td></tr>`).join("")}
+  </table></div>
+
+  <div class="card"><h3>¿Quién tiene las velas?</h3>
+  <table><tr><th>Persona / sitio</th><th class="n">Velas</th><th></th></tr>
+  ${Object.keys(D.ubicaciones).map(n=>`<tr><td>${esc(n)}</td><td class="n">${stepper("ubicaciones."+n)}</td><td><button class="btn del" onclick="delUbic('${esc(n)}')">quitar</button></td></tr>`).join("")}
+  </table>
+  <div class="row" style="margin-top:10px"><input id="newUbic" placeholder="Añadir sitio (p. ej. Tienda X)"><button class="btn" style="flex:0" onclick="addUbic()">Añadir</button></div>
+  <p class="note">El total debería coincidir con la suma de velas por aroma.</p></div>`;
+}
+function addUbic(){const n=document.getElementById("newUbic").value.trim();if(!n||D.ubicaciones[n]!==undefined)return;D.ubicaciones[n]=0;changed();render();}
+function delUbic(n){if(!confirm("¿Quitar "+n+"?"))return;delete D.ubicaciones[n];changed();render();}
+
+const ESTADOS=["Pendiente","En producción","Entregado","Cobrado","Cancelado"];
+function tablaPedidos(soloAbiertos){
+  const rows=D.pedidos.map((p,i)=>({p,i})).filter(({p})=>!soloAbiertos||(p.estado!=="Cobrado"&&p.estado!=="Cancelado"));
+  if(!rows.length) return `<p class="note">No hay pedidos ${soloAbiertos?"abiertos":""}.</p>`;
+  if(soloAbiertos) return `<table><tr><th>Fecha</th><th>Cliente</th><th>Detalle</th><th class="n">Importe</th><th>Estado</th></tr>${rows.map(({p})=>`<tr><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.detalle)}</td><td class="n">${eur(num(p.importe))}</td><td><span class="tag">${esc(p.estado)}</span></td></tr>`).join("")}</table>`;
+  return `<table><tr><th>Fecha</th><th>Cliente</th><th>Detalle</th><th class="n">Importe €</th><th>Estado</th><th>Nota</th><th></th></tr>
+  ${rows.map(({p,i})=>`<tr><td><input type="date" data-p="pedidos.${i}.fecha" value="${esc(p.fecha)}"></td>
+  <td><input data-p="pedidos.${i}.cliente" value="${esc(p.cliente)}"></td>
+  <td><input data-p="pedidos.${i}.detalle" value="${esc(p.detalle)}"></td>
+  <td class="n"><input type="number" step="any" data-t="n" data-p="pedidos.${i}.importe" value="${num(p.importe)}"></td>
+  <td><select data-p="pedidos.${i}.estado">${ESTADOS.map(s=>`<option ${s===p.estado?"selected":""}>${s}</option>`).join("")}</select></td>
+  <td><input data-p="pedidos.${i}.nota" value="${esc(p.nota)}"></td>
+  <td><button class="btn del" onclick="delPedido(${i})">×</button></td></tr>`).join("")}</table>`;
+}
+function rPedidos(){
+  const k=calc();
+  document.getElementById("t-pedidos").innerHTML=`
+  <div class="card"><h3>Pedidos</h3>${tablaPedidos(false)}
+  <p style="margin-top:12px"><button class="btn dark" onclick="addPedido()">+ Nuevo pedido</button></p>
+  <p class="note">Pendiente de cobro: <b>${eur(k.pendiente)}</b>. Cuando os paguen, pon el pedido en "Cobrado" y apunta el ingreso en Caja.</p></div>`;
+}
+function addPedido(){D.pedidos.unshift({fecha:new Date().toISOString().slice(0,10),cliente:"",detalle:"",importe:0,estado:"Pendiente",nota:""});changed();render();}
+function delPedido(i){if(!confirm("¿Borrar este pedido?"))return;D.pedidos.splice(i,1);changed();render();}
+
+function rCaja(){
+  const movs=D.caja.movs;
+  document.getElementById("t-caja").innerHTML=`
+  <div class="card"><h3>Saldo en el banco</h3>
+  <div class="row"><label>Saldo actual (€)<br><input type="number" step="any" data-t="n" data-p="caja.saldo" value="${num(D.caja.saldo)}" style="width:160px"></label></div>
+  <p class="note">Al añadir un movimiento abajo el saldo se ajusta solo. Una vez por semana comparadlo con el banco y corregid aquí si no cuadra.</p></div>
+  <div class="card"><h3>Añadir movimiento</h3>
+  <div class="row">
+    <label>Fecha<br><input type="date" id="mF" value="${new Date().toISOString().slice(0,10)}"></label>
+    <label style="flex:2">Concepto<br><input id="mC" placeholder="Venta mercadillo, cera, corte…"></label>
+    <label>Importe €<br><input type="number" step="any" id="mI" placeholder="+ entra / − sale" style="width:130px"></label>
+    <button class="btn dark" style="flex:0" onclick="addMov()">Añadir</button>
+  </div></div>
+  <div class="card"><h3>Movimientos</h3>
+  ${movs.length?`<table><tr><th>Fecha</th><th>Concepto</th><th class="n">Importe</th><th></th></tr>
+  ${movs.map((m,i)=>`<tr><td>${esc(m.fecha)}</td><td>${esc(m.concepto)}</td><td class="n ${m.importe<0?"neg":"pos"}">${eur(m.importe)}</td><td><button class="btn del" onclick="delMov(${i})">×</button></td></tr>`).join("")}</table>`:`<p class="note">Sin movimientos.</p>`}</div>`;
+}
+function addMov(){const imp=num(document.getElementById("mI").value),c=document.getElementById("mC").value.trim();if(!c||!imp){alert("Pon concepto e importe");return;}
+  D.caja.movs.unshift({fecha:document.getElementById("mF").value,concepto:c,importe:imp});D.caja.saldo=Math.round((num(D.caja.saldo)+imp)*100)/100;changed();render();}
+function delMov(i){if(!confirm("¿Borrar el movimiento? (el saldo se corrige)"))return;D.caja.saldo=Math.round((num(D.caja.saldo)-num(D.caja.movs[i].importe))*100)/100;D.caja.movs.splice(i,1);changed();render();}
+
+function rEsc(){
+  const k=calc(), c=D.costes, r=D.recipientes;
+  const e=k.esc, best=Object.keys(e).reduce((a,b)=>e[a].coste<e[b].coste?a:b);
+  const ahorroBC=e.B.coste-e.C.coste, lij=D.inversiones.find(i=>/lijadora/i.test(i.nombre)), corte=D.inversiones.find(i=>/corte/i.test(i.nombre));
+  const maqC=(num(lij?.coste)+num(corte?.coste));
+  const fill=(n,coste)=>({caja:n*coste,web:n*(c.precioWeb-coste),bod:n*(c.precioBodega-coste)});
+  const fP=fill(r.lijados,k.llenadoPropio), fG=fill(r.lijados,k.llenadoGuillermo), fC=fill(r.cortados,k.llenadoPropio);
+  document.getElementById("t-escenarios").innerHTML=`
+  <div class="card"><h3>Supuestos (editables)</h3>
+  <table>
+  <tr><td>Corte y pulido externo por vaso</td><td class="n">${inN("costes.toni")} €</td><td></td></tr>
+  <tr><td>Vertido externo por vela</td><td class="n">${inN("costes.guillermo")} €</td><td></td></tr>
+  <tr><td>Materiales propios (cera, aroma, mecha, etiqueta)</td><td class="n">${inN("costes.materiales")} €</td><td class="note">Estimación. Ajustar tras la prueba de vertido.</td></tr>
+  <tr><td>Caja / embalaje</td><td class="n">${inN("costes.cajaEnvase")} €</td><td></td></tr>
+  <tr><td>Consumibles si cortamos nosotros (disco, lija, agua)</td><td class="n">${inN("costes.consumiblesCorte")} €</td><td class="note">Estimación.</td></tr>
+  <tr><td>Precio web vela normal</td><td class="n">${inN("costes.precioWeb")} €</td><td></td></tr>
+  <tr><td>Precio a bodegas</td><td class="n">${inN("costes.precioBodega")} €</td><td></td></tr>
+  <tr><td>Precio Magnum</td><td class="n">${inN("costes.precioMagnum")} €</td><td class="note">Coste corte ${inN("costes.costeMagnum",60)} €</td></tr>
+  <tr><td>Precio Jeroboam</td><td class="n">${inN("costes.precioJeroboam")} €</td><td class="note">Coste corte ${inN("costes.costeJeroboam",60)} € · precio por definir</td></tr>
+  </table></div>
+
+  <div class="card"><h3>Opciones de producción (vela normal)</h3>
+  <table><tr><th>Opción</th><th class="n">Coste/vela</th><th class="n">Margen web</th><th class="n">Margen bodega</th></tr>
+  ${Object.entries(e).map(([key,s])=>`<tr class="${key===best?"best":""}"><td><b>${key}. ${s.n}</b><br><span class="note">${s.d}</span></td><td class="n">${eur(s.coste)}</td>
+  <td class="n ${c.precioWeb-s.coste<0?"neg":""}">${eur(c.precioWeb-s.coste)} <span class="note">(${Math.round((c.precioWeb-s.coste)/c.precioWeb*100)}%)</span></td>
+  <td class="n ${c.precioBodega-s.coste<0?"neg":""}">${eur(c.precioBodega-s.coste)} <span class="note">(${Math.round((c.precioBodega-s.coste)/c.precioBodega*100)}%)</span></td></tr>`).join("")}
+  </table>
+  <p class="note">Pasar de B a C ahorra <b>${eur(ahorroBC)}</b> por vela. Las máquinas apuntadas en Inversiones (lijadora + máquina de corte: ${eur0(maqC)}) se pagan con <b>${ahorroBC>0?Math.ceil(maqC/ahorroBC):"—"} velas</b>. No incluye vuestras horas de trabajo.</p></div>
+
+  <div class="card"><h3>¿Qué pasa si llenamos los recipientes que ya tenemos?</h3>
+  <table><tr><th>Caso</th><th class="n">Hay que poner</th><th class="n">Ganancia a precio web</th><th class="n">Ganancia a precio bodega</th></tr>
+  <tr><td>${r.lijados} vasos lijados, los vertemos nosotros</td><td class="n">${eur0(fP.caja)}</td><td class="n pos">${eur0(fP.web)}</td><td class="n pos">${eur0(fP.bod)}</td></tr>
+  <tr><td>${r.lijados} vasos lijados, vertido externo</td><td class="n">${eur0(fG.caja)}</td><td class="n pos">${eur0(fG.web)}</td><td class="n pos">${eur0(fG.bod)}</td></tr>
+  <tr><td>${r.cortados} vasos sin lijar (con lijadora propia)</td><td class="n">${eur0(fC.caja+num(lij?.coste))}</td><td class="n pos">${eur0(fC.web-num(lij?.coste))}</td><td class="n pos">${eur0(fC.bod-num(lij?.coste))}</td></tr>
+  </table>
+  <p class="note">"Hay que poner" es el dinero que sale de caja antes de vender. Las ganancias suponen que se venden todas las velas, y los vasos ya están pagados.</p></div>
+
+  <div class="card"><h3>Notas de proveedores y opciones</h3>
+  <textarea rows="6" data-p="notas">${esc(D.notas||"")}</textarea></div>`;
+}
+
+const ESTINV=["Idea","Aprobada","Comprada","Descartada"];
+function rInv(){
+  const k=calc(), saldo=num(D.caja.saldo);
+  document.getElementById("t-inversiones").innerHTML=`
+  <div class="grid">
+    <div class="kpi"><div class="l">Dinero en cuenta</div><div class="v">${eur0(saldo)}</div></div>
+    <div class="kpi"><div class="l">Aprobado o comprado</div><div class="v">${eur0(k.invAprob)}</div><div class="s">Queda ${eur0(saldo-k.invAprob)}</div></div>
+    <div class="kpi"><div class="l">Si hacemos todo (menos descartado)</div><div class="v ${saldo-k.invTodas<0?"neg":""}">${eur0(k.invTodas)}</div><div class="s">Queda ${eur0(saldo-k.invTodas)}</div></div>
+  </div>
+  <div class="card"><h3>Posibles inversiones</h3>
+  <table><tr><th>Qué</th><th class="n">Coste €</th><th>Estado</th><th>Nota</th><th></th></tr>
+  ${D.inversiones.map((x,i)=>`<tr><td><input data-p="inversiones.${i}.nombre" value="${esc(x.nombre)}"></td>
+  <td class="n"><input type="number" step="any" data-t="n" data-live data-p="inversiones.${i}.coste" value="${num(x.coste)}"></td>
+  <td><select data-p="inversiones.${i}.estado">${ESTINV.map(s=>`<option ${s===x.estado?"selected":""}>${s}</option>`).join("")}</select></td>
+  <td><input data-p="inversiones.${i}.nota" value="${esc(x.nota)}"></td>
+  <td><button class="btn del" onclick="delInv(${i})">×</button></td></tr>`).join("")}
+  </table>
+  <p style="margin-top:12px"><button class="btn dark" onclick="addInv()">+ Añadir inversión</button></p>
+  <p class="note">Al marcar algo como "Comprada", apunta también el pago en Caja.</p></div>`;
+}
+function addInv(){D.inversiones.push({nombre:"",coste:0,estado:"Idea",nota:""});changed();render();}
+function delInv(i){if(!confirm("¿Borrar?"))return;D.inversiones.splice(i,1);changed();render();}
+
+function exportar(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:"application/json"}));a.download="flamma-panel-"+new Date().toISOString().slice(0,10)+".json";a.click();}
+async function importar(f){if(!f)return;if(!confirm("Esto sustituye TODOS los datos del panel por los del archivo. ¿Seguir?"))return;
+  try{const j=JSON.parse(await f.text());const rev=D.rev;D=j;D.rev=rev;const s=seed();for(const k in s) if(D[k]===undefined) D[k]=s[k];dirty=true;await save();render();}catch(e){alert("Archivo no válido: "+e.message);}}
+document.getElementById("pw").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
+if(KEY) login();
+</script>
+</body>
+</html>
