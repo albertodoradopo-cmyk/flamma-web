@@ -43,6 +43,7 @@ input[type=number]{width:80px;text-align:right}
 .pos{color:var(--green)}.neg{color:var(--red)}
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:var(--paper2)}
 .best{background:#eef2ec}
+a[href^="tel:"]{white-space:nowrap;color:var(--navy)}
 #login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px;text-align:center}
 #login input{margin:16px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
@@ -70,19 +71,20 @@ input[type=number]{width:80px;text-align:right}
   <section id="t-caja"></section>
   <section id="t-escenarios"></section>
   <section id="t-inversiones"></section>
+  <section id="t-bodegas"></section>
 </main>
 </div>
 
 <script>
 const AROMAS=["Jazmín","Lavanda","Orquídea","Palo santo","Bergamota","Rosa mosqueta","Naranja y canela","Sin aroma"];
-const TABS=[["resumen","Resumen"],["stock","Stock"],["pedidos","Pedidos"],["caja","Caja"],["escenarios","Escenarios"],["inversiones","Inversiones"]];
+const TABS=[["resumen","Resumen"],["stock","Stock"],["pedidos","Pedidos"],["caja","Caja"],["escenarios","Escenarios"],["inversiones","Inversiones"],["bodegas","Bodegas"]];
 
 function seed(){
   const velas={};AROMAS.forEach(a=>velas[a]={normal:0,magnum:0,jeroboam:0});
   return {rev:0,recipientes:{lijados:0,cortados:0,magnum:0,jeroboam:0,botellas:0},velas,ubicaciones:{},
     caja:{saldo:0,movs:[]},pedidos:[],
     costes:{toni:0,guillermo:0,cajaEnvase:0,materiales:0,consumiblesCorte:0,precioWeb:0,precioBodega:0,precioMagnum:0,costeMagnum:0,costeJeroboam:0,precioJeroboam:0},
-    inversiones:[]};
+    inversiones:[],bodegas:[]};
 }
 
 let D=null, KEY=localStorage.getItem("flammaPanelKey")||"", tab="resumen", saveTimer=null, saving=false, dirty=false;
@@ -161,7 +163,7 @@ function calc(){
 function render(){
   document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="tab='${k}';render()">${l}</button>`).join("");
   TABS.forEach(([k])=>document.getElementById("t-"+k).classList.toggle("on",k===tab));
-  ({resumen:rResumen,stock:rStock,pedidos:rPedidos,caja:rCaja,escenarios:rEsc,inversiones:rInv})[tab]();
+  ({resumen:rResumen,stock:rStock,pedidos:rPedidos,caja:rCaja,escenarios:rEsc,inversiones:rInv,bodegas:rBod})[tab]();
 }
 function renderCalc(){ if(tab==="resumen"||tab==="escenarios"||tab==="inversiones"){clearTimeout(window._rc);window._rc=setTimeout(()=>{const a=document.activeElement,p=a?.dataset?.p,pos=a?.selectionStart;render();if(p){const el=document.querySelector(`[data-p="${p}"]`);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}},500);} }
 
@@ -328,6 +330,45 @@ function addInv(){D.inversiones.push({nombre:"",coste:0,estado:"Idea",nota:""});
 function delInv(i){if(!confirm("¿Borrar?"))return;D.inversiones.splice(i,1);changed();render();}
 
 function exportar(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:"application/json"}));a.download="flamma-panel-"+new Date().toISOString().slice(0,10)+".json";a.click();}
+
+/* ---------- bodegas (CRM) ---------- */
+const ESTBOD=["Sin contactar","Contactada","Interesada","Muestra enviada","Propuesta enviada","Cliente","No interesa"];
+let fDO="",fEst="",fQ="";
+function rBod(){
+  const L=D.bodegas||[];
+  const dos=[...new Set(L.map(b=>b.do.split(" /")[0]))].sort();
+  const cnt=e=>L.filter(b=>b.estado===e).length;
+  const rows=L.map((b,i)=>({b,i})).filter(({b})=>(!fDO||b.do.startsWith(fDO))&&(!fEst||b.estado===fEst)&&(!fQ||(b.nombre+" "+b.pueblo).toLowerCase().includes(fQ.toLowerCase())));
+  document.getElementById("t-bodegas").innerHTML=`
+  <div class="grid">
+    <div class="kpi"><div class="l">Bodegas en la lista</div><div class="v">${L.length}</div></div>
+    <div class="kpi"><div class="l">Contactadas</div><div class="v">${L.length-cnt("Sin contactar")}</div></div>
+    <div class="kpi"><div class="l">Interesadas / propuesta</div><div class="v">${cnt("Interesada")+cnt("Muestra enviada")+cnt("Propuesta enviada")}</div></div>
+    <div class="kpi"><div class="l">Clientes</div><div class="v">${cnt("Cliente")}</div></div>
+  </div>
+  <div class="card"><div class="row">
+    <label>DO<br><select onchange="fDO=this.value;render()"><option value="">Todas</option>${dos.map(d=>`<option ${d===fDO?"selected":""}>${esc(d)}</option>`).join("")}</select></label>
+    <label>Estado<br><select onchange="fEst=this.value;render()"><option value="">Todos</option>${ESTBOD.map(e=>`<option ${e===fEst?"selected":""}>${e}</option>`).join("")}</select></label>
+    <label style="flex:2">Buscar<br><input id="bq" value="${esc(fQ)}" placeholder="Nombre o pueblo" oninput="fQ=this.value;clearTimeout(window._bq);window._bq=setTimeout(()=>{render();const e=document.getElementById('bq');e.focus();e.setSelectionRange(e.value.length,e.value.length)},300)"></label>
+  </div><p class="note">${rows.length} bodegas. Los cambios de estado y notas se guardan solos.</p></div>
+  <div class="card"><table><tr><th>Bodega</th><th>DO · Pueblo</th><th>Contacto</th><th>Estado</th><th>Próx. acción</th><th>Notas</th><th></th></tr>
+  ${rows.map(({b,i})=>`<tr><td><b>${esc(b.nombre)}</b>${b.web?`<br><a class="note" href="https://${esc(b.web.replace(/^https?:\/\//,""))}" target="_blank" rel="noopener">${esc(b.web)}</a>`:""}</td>
+  <td class="note">${esc(b.do)}${b.pueblo?"<br>"+esc(b.pueblo):""}</td>
+  <td class="note">${b.tel?esc(b.tel).split(" / ").map(t=>`<a href="tel:${t.replace(/\s/g,"")}">${t}</a>`).join("<br>"):""}${b.email?`<br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`:""}</td>
+  <td><select data-p="bodegas.${i}.estado">${ESTBOD.map(e=>`<option ${e===b.estado?"selected":""}>${e}</option>`).join("")}</select></td>
+  <td><input type="date" data-p="bodegas.${i}.proxima" value="${esc(b.proxima||"")}" style="width:140px"></td>
+  <td><input data-p="bodegas.${i}.nota" value="${esc(b.nota||"")}"></td>
+  <td><button class="btn del" onclick="delBod(${i})">×</button></td></tr>`).join("")}</table>
+  <p style="margin-top:12px"><button class="btn dark" onclick="addBod()">+ Añadir bodega</button>
+  <label class="btn" style="margin-left:8px">Importar lista de bodegas (.json)<input type="file" accept=".json" style="display:none" onchange="importarBodegas(this.files[0])"></label></p>
+  <p class="note">La lista importada no borra lo que ya tengáis: solo añade las bodegas que faltan.</p></div>`;
+}
+function addBod(){const n=prompt("Nombre de la bodega");if(!n)return;const d=prompt("DO","Penedès")||"";(D.bodegas=D.bodegas||[]).unshift({do:d,nombre:n,pueblo:"",tel:"",email:"",web:"",fuente:"manual",estado:"Sin contactar",nota:"",proxima:""});changed();render();}
+function delBod(i){if(!confirm("¿Quitar "+D.bodegas[i].nombre+"?"))return;D.bodegas.splice(i,1);changed();render();}
+async function importarBodegas(f){if(!f)return;try{const j=JSON.parse(await f.text());const nuevas=j.bodegas||j;D.bodegas=D.bodegas||[];
+  const ya=new Set(D.bodegas.map(b=>b.nombre.toLowerCase()));let n=0;nuevas.forEach(b=>{if(!ya.has(b.nombre.toLowerCase())){D.bodegas.push(b);n++;}});
+  changed();render();alert(n+" bodegas añadidas");}catch(e){alert("Archivo no válido: "+e.message);}}
+
 async function importar(f){if(!f)return;if(!confirm("Esto sustituye TODOS los datos del panel por los del archivo. ¿Seguir?"))return;
   try{const j=JSON.parse(await f.text());const rev=D.rev;D=j;D.rev=rev;const s=seed();for(const k in s) if(D[k]===undefined) D[k]=s[k];dirty=true;await save();render();}catch(e){alert("Archivo no válido: "+e.message);}}
 document.getElementById("pw").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
